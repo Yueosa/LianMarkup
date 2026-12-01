@@ -8,7 +8,7 @@
 
 ## 要做什么?
 
-我希望这个语法格式最先用到我的Blog页面中, 也就是这两个项目:
+我希望这个语法格式最先用到我的Blog页面中, 也就是这个项目:
 
 1) [YukiLog](https://github.com/Yueosa/YukiLog)
 
@@ -27,28 +27,44 @@
 
 ---
 
-## 怎么做呢?
+## 部署模式
 
-我最开始打算使用 `rust` 来写这个解析器, 毕竟是我比较熟悉的语言
+我决定给这个项目写一个前端, 并且部署到自己的网站上去
 
-不过考虑要用到前端的话, 其实 `typescripts` 是更有优势的, 他可以直接被 `nodejs` 运行, 后续变成 `npm` 包也方便
+前端的作用就是查看 `.ly` 语法示例, 并且提供一个编辑器和实时渲染功能
 
-然后我想到了毕业设计里做的东西, 于是开始调查去年写下的代码: [Lian-MCP-LLM-Agent.mylib.kit](https://github.com/Yueosa/Lian-MCP-LLM-Agent/tree/main/mylib/kit)
+* [ly editor](https://ly.yeastar.xin)
 
-从文档里得到的线索来看, 我当时定义了这些东西:
+编辑器在浏览器内通过 WebAssembly 调用本仓库的 Rust 解析器。语法示例直接读取 `examples/first-post.ly`。
 
-* Lstack 标准栈
-* Lfsm 通用有限状态机
-* Lpda 下推自动机
+本地开发需要 Node.js 22+、npm 和 Rust 工具链：
 
-* Ltokenizer 通用分词器
-* Lparser 通用解析器
+```sh
+rustup target add wasm32-unknown-unknown
+npm --prefix web ci
+npm --prefix web run dev
+```
 
-> 然后我有了这样的思考: [如何读取文本流.md](./docs/如何读取文本流.md)
+服务器需要 Node.js 22+、npm、Rust（通过 rustup 安装）、sudo、Nginx、Certbot 和 rsync。脚本使用 Debian/Ubuntu 的 Nginx 站点目录布局。首次部署前把域名指向服务器，开放 80 和 443 端口，并启用系统提供的 Certbot 自动续期任务。
 
-> 语法规范初稿: [语法规范.md](./docs/语法规范.md)
+首次部署：
 
-和 YukiLog 侧对齐后定稿: 解析器用 `rust` 实现为 crate (纯函数 `parse(&str) -> Document`, 无 IO), 放在后端渲染期解析, 前端只消费产物, 详见 [产物契约.md](./docs/产物契约.md)
+```sh
+git clone https://github.com/Yueosa/LianMarkup.git
+cd LianMarkup
+bash deploy.sh
+```
+
+后续更新，在同一个 checkout 中运行：
+
+```sh
+git pull --ff-only
+bash deploy.sh
+```
+
+脚本会从当前 checkout 安装锁定的前端依赖并构建 WASM 和静态站点。随后通过 sudo 发布，询问站点域名和确认；首次签发时另询问 Certbot 邮箱。已有证书会在更新时复用。如果在另一台机器构建，也可以执行 `sudo bash deploy.sh --dist /path/to/dist` 发布现有产物。
+
+---
 
 ## 文档地图
 

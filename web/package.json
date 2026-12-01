@@ -1,0 +1,17 @@
+{
+  "name": "lianmarkup-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bash build-wasm.sh && vite",
+    "build": "bash build-wasm.sh && vite build"
+  },
+  "dependencies": {
+    "dompurify": "^3",
+    "katex": "^0.16",
+    "mermaid": "12.1.0"
+  },
+  "devDependencies": {
+    "vite": "^6"
+  }
+}

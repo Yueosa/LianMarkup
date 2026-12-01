@@ -8,3 +8,9 @@ serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]
 serde_json = "1.0.151"
+syntect = { version = "5", default-features = false, features = ["parsing", "default-syntaxes", "default-themes", "html", "regex-fancy"] }
+
+[[example]]
+name = "browser"
+path = "web/browser.rs"
+crate-type = ["cdylib"]
