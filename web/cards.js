@@ -1,3 +1,5 @@
+import { CHEVRON_SVG } from './image-strips.ts';
+
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function enhanceCards(root, signal) {
@@ -18,11 +20,13 @@ export function enhanceCards(root, signal) {
     let index = 0;
     let playing = autoplay && !reducedMotion.matches;
 
-    function button(text, label, action) {
+    function button(icon, label, action) {
       const control = document.createElement('button');
       control.type = 'button';
-      control.textContent = text;
+      control.className = 'imgstrip-nav';
+      control.innerHTML = icon;
       control.setAttribute('aria-label', label);
+      control.title = label;
       control.onclick = action;
       controls.append(control);
       return control;
@@ -44,8 +48,8 @@ export function enhanceCards(root, signal) {
     }
 
     controls.append(count);
-    const previous = button('‹', '上一张', () => move(-1));
-    const next = button('›', '下一张', () => move(1));
+    const previous = button(CHEVRON_SVG.replace('M9 5.5 15.5 12 9 18.5', 'M15 5.5 8.5 12 15 18.5'), '上一张', () => move(-1));
+    const next = button(CHEVRON_SVG, '下一张', () => move(1));
     function updateControls() {
       count.textContent = `${index + 1} / ${cards.length}`;
       previous.disabled = !autoplay && index === 0;
@@ -58,7 +62,10 @@ export function enhanceCards(root, signal) {
         updateToggle();
       });
       function updateToggle() {
-        toggle.textContent = playing ? '暂停' : '播放';
+        toggle.innerHTML = playing
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7z" fill="currentColor"/></svg>';
+        toggle.title = playing ? '暂停自动播放' : '开始自动播放';
         toggle.setAttribute('aria-label', playing ? '暂停自动播放' : '开始自动播放');
       }
       updateToggle();

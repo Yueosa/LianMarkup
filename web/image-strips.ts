@@ -1,4 +1,4 @@
-const CHEVRON_SVG =
+export const CHEVRON_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5 15.5 12 9 18.5"/></svg>';
 export function buildImageStrips(prose: HTMLElement): Array<() => void> {
   const layouts: Array<() => void> = [];

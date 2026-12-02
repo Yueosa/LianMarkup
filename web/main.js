@@ -88,6 +88,7 @@ const workspace = byId('workspace');
 const article = byId('article');
 const notes = byId('notes');
 const toc = byId('toc');
+const notePop = byId('note-pop');
 const status = byId('status');
 const exampleButtons = [byId('examples'), byId('examples-mobile')];
 const previewScroll = byId('preview-scroll');
@@ -123,13 +124,12 @@ function render() {
     cardEffects?.abort();
     cardEffects = new AbortController();
     article.replaceChildren(fragment(doc.html));
-    toc.parentElement.querySelector(':scope > .example-title')?.remove();
-    if (showExamples) {
-      const title = article.querySelector(':scope > h1:first-child');
-      if (title) {
-        title.classList.add('example-title');
-        toc.before(title);
-      }
+    notePop.hidePopover();
+    toc.parentElement.querySelector(':scope > .article-title')?.remove();
+    const title = article.querySelector(':scope > h1:first-child');
+    if (title) {
+      title.classList.add('article-title');
+      toc.before(title);
     }
     let headingNumber = 0;
     for (const heading of article.querySelectorAll('h2[id]')) {
@@ -170,7 +170,7 @@ function render() {
       }
     }
     notes.hidden = !doc.notes.length;
-    for (const root of [article, notes]) {
+    for (const root of [article, notes, ...(title ? [title] : [])]) {
       for (const link of root.querySelectorAll('a[href^="#"]')) {
         const id = link.getAttribute('href').slice(1);
         if (!link.classList.contains('note-back')) link.href = '#' + anchorId(id);
@@ -345,7 +345,23 @@ function activate(target) {
   }
 }
 
-previewScroll.addEventListener('click', (event) => activate(event.target));
+previewScroll.addEventListener('click', event => {
+  const link = event.target.closest('.lm-noteref a');
+  const note = link && byId(link.hash.slice(1));
+  if (!note) {
+    activate(event.target);
+    return;
+  }
+  event.preventDefault();
+  notePop.replaceChildren(...[...note.childNodes].map(node => node.cloneNode(true)));
+  notePop.showPopover();
+  const rect = link.getBoundingClientRect();
+  const left = Math.max(12, Math.min(rect.left, innerWidth - notePop.offsetWidth - 12));
+  const below = rect.bottom + 8;
+  const top = below + notePop.offsetHeight <= innerHeight - 12
+    ? below : Math.max(12, rect.top - notePop.offsetHeight - 8);
+  Object.assign(notePop.style, { left: `${left}px`, top: `${top}px` });
+});
 previewScroll.addEventListener('keydown', (event) => {
   if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role="button"]')) {
     event.preventDefault();
@@ -477,12 +493,6 @@ divider.onkeydown = event => {
 let strips = [];
 function updateRails() {
   const wide = getComputedStyle(document.querySelector('.reading')).display === 'grid';
-  const details = toc.querySelector('details');
-  if (details && details.dataset.wide !== String(wide)) {
-    details.classList.toggle('post-toc-mobile', !wide);
-    details.open = wide;
-    details.dataset.wide = String(wide);
-  }
   for (const layoutStrip of strips) layoutStrip();
   const rail = wide && previewScroll.dataset.ssr === '0';
   notes.classList.toggle('rail', rail);
@@ -511,7 +521,10 @@ function markHeading() {
 const observer = new ResizeObserver(updateRails);
 observer.observe(article);
 observer.observe(previewScroll);
-previewScroll.addEventListener('scroll', markHeading, { passive: true });
+previewScroll.addEventListener('scroll', () => {
+  notePop.hidePopover();
+  markHeading();
+}, { passive: true });
 previewScroll.addEventListener('load', updateRails, true);
 loadParser().then((parser) => {
   parse = parser;
