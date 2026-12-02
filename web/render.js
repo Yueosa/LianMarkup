@@ -1,3 +1,4 @@
+import { CHEVRON_SVG } from './image-strips.ts';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
@@ -29,13 +30,13 @@ export function fragment(html) {
   const clean = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: [
-      'p', 'div', 'span', 'a', 'img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+      'p', 'div', 'span', 'a', 'img', 'video', 'audio', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
       'sup', 'pre', 'code', 'strong', 'em', 'del', 'mark', 'ruby', 'rt',
       'details', 'summary', 'blockquote', 'ol', 'ul', 'li', 'input', 'hr',
       'table', 'thead', 'tbody', 'tr', 'th', 'td',
     ],
     ALLOWED_ATTR: ['href', 'src', 'alt', 'class', 'id', 'open', 'type', 'disabled',
-      'checked', 'start', 'data-kind', 'data-width', 'data-group', 'data-autoplay', 'style'],
+      'checked', 'start', 'data-kind', 'data-width', 'data-group', 'data-autoplay', 'controls', 'preload', 'aria-label', 'style'],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
     SANITIZE_NAMED_PROPS: true,
@@ -53,6 +54,28 @@ export function fragment(html) {
 }
 
 export function enhance(root) {
+  for (const grid of root.querySelectorAll('.lm-cols-grid')) {
+    mergeEmptyCells(grid);
+  }
+
+  for (const column of root.querySelectorAll('.lm-col')) {
+    const body = document.createElement('div');
+    body.className = 'lm-col-body';
+    const title = column.querySelector(':scope > .lm-col-title');
+    for (const node of [...column.childNodes]) {
+      if (node !== title) body.append(node);
+    }
+    column.append(body);
+  }
+
+  for (const table of root.querySelectorAll('table')) {
+    wrap(table, 'table-scroll');
+  }
+
+  for (const paragraph of root.querySelectorAll('p:has(img)')) {
+    if (!paragraph.textContent.trim()) paragraph.classList.add('image-paragraph');
+  }
+
   for (const math of root.querySelectorAll('.lm-math')) {
     const displayMode = math.tagName === 'DIV';
     const delimiterLength = displayMode ? 2 : 1;
@@ -65,6 +88,7 @@ export function enhance(root) {
     if (code) {
       const language = [...code.classList].find(name => name.startsWith('language-'))?.slice(9) || 'text';
       const text = code.textContent;
+      if (text.endsWith('\n')) code.classList.add('keep-final-line');
       const header = document.createElement('div');
       header.className = 'codebox-head';
       const label = document.createElement('span');
@@ -75,7 +99,8 @@ export function enhance(root) {
       if (language === 'diff') {
         pre.classList.add('lm-diff');
         code.replaceChildren();
-        const lines = text.replace(/\n$/, '').split('\n');
+        code.classList.remove('keep-final-line');
+        const lines = text ? text.split('\n') : [];
         for (const line of lines) {
           const row = document.createElement('span');
           row.className = 'dl ' + ({ '+': 'dl-a', '-': 'dl-d' }[line[0]] ||
@@ -91,22 +116,157 @@ export function enhance(root) {
             RETURN_DOM_FRAGMENT: true, ALLOWED_TAGS: ['pre', 'span'], ALLOWED_ATTR: ['style'],
           });
           const output = fragment.querySelector('pre');
-          if (output) code.replaceChildren(...output.childNodes);
+          if (output?.textContent === text) code.replaceChildren(...output.childNodes);
         }
       }
     } else if (pre.classList.contains('lm-verbatim')) {
-      wrap(pre, 'lm-verbatim-box').append(copyButton(pre.textContent, 'copy-chip'));
+      const text = pre.textContent;
+      if (text.endsWith('\n')) pre.classList.add('keep-final-line');
+      wrap(pre, 'lm-verbatim-box').append(copyButton(text, 'copy-chip'));
     }
   }
 
-  for (const picture of root.querySelectorAll('img')) {
-    const width = picture.dataset.width ?? '';
-    if (/^\d+(?:\.\d+)?(?:%|px|rem|em|vw)$/.test(width)) picture.style.width = width;
-    picture.loading = 'lazy';
-  }
+  for (const image of root.querySelectorAll('img')) image.loading = 'lazy';
+  enhancePlayerGroups(root);
 
   for (const diagram of root.querySelectorAll('pre.lm-mermaid')) {
     drawDiagram(diagram);
+  }
+}
+
+function mergeEmptyCells(grid) {
+  const rows = [...grid.querySelectorAll(':scope > .lm-cols-row')];
+  const columns = rows[0]?.childElementCount ?? 0;
+  if (!columns) return;
+  grid.style.gridTemplateColumns = `repeat(${columns}, minmax(11rem, 1fr))`;
+  const previous = [];
+  for (const [row, line] of rows.entries()) {
+    for (const [col, cell] of [...line.children].entries()) {
+      const upper = previous[col];
+      if (!cell.childElementCount && !cell.textContent.trim() && upper) {
+        upper.style.gridRowEnd = String(row + 2);
+        cell.remove();
+        continue;
+      }
+      cell.style.gridRow = String(row + 1);
+      cell.style.gridColumn = String(col + 1);
+      cell.classList.toggle('grid-inner-top', row > 0);
+      cell.classList.toggle('grid-inner-left', col > 0);
+      previous[col] = cell;
+    }
+  }
+}
+
+export function mediaScope(media, root) {
+  return media.closest('.lm-card, .lm-col') || root;
+}
+
+function frameMedia(media) {
+  const frame = document.createElement('span');
+  frame.className = 'lm-media-frame';
+  media.before(frame);
+  frame.append(media);
+  const width = media.dataset.width ?? '';
+  if (/^\d+(?:\.\d+)?(?:%|px|rem|em|vw)$/.test(width)) {
+    frame.classList.add('has-media-width');
+    frame.style.width = width;
+  }
+  const description = media.getAttribute(media.tagName === 'IMG' ? 'alt' : 'aria-label');
+  if (description?.trim()) {
+    const caption = document.createElement('span');
+    caption.className = 'lm-media-caption';
+    caption.textContent = description;
+    frame.append(caption);
+  }
+  return frame;
+}
+
+export function frameStandaloneMedia(root) {
+  for (const media of root.querySelectorAll('img, video, audio')) {
+    if (!media.closest('.imgstrip, .lm-media-frame, .diagram')) frameMedia(media);
+  }
+}
+
+function enhancePlayerGroups(root) {
+  const scopes = new Map();
+  for (const media of root.querySelectorAll('img[data-group], video[data-group], audio[data-group]')) {
+    if (!media.dataset.group) continue;
+    const scope = mediaScope(media, root);
+    if (!scopes.has(scope)) scopes.set(scope, new Map());
+    const groups = scopes.get(scope);
+    const group = groups.get(media.dataset.group) || [];
+    group.push(media);
+    groups.set(media.dataset.group, group);
+  }
+  for (const groups of scopes.values()) {
+    for (const items of groups.values()) {
+      if (items.length < 2 || items.every(item => item.tagName === 'IMG')) continue;
+      const group = document.createElement('div');
+      group.className = 'lm-player-group';
+      const first = items[0].closest('p') || items[0];
+      first.after(group);
+      const originals = new Set(items.map(item => item.closest('p')).filter(Boolean));
+      const frames = items.map(item => frameMedia(item));
+      const controls = document.createElement('div');
+      controls.className = 'card-controls lm-player-controls';
+      const count = document.createElement('output');
+      const stage = document.createElement('div');
+      stage.className = 'lm-player-stage';
+      stage.append(...frames);
+      let index = 0;
+      let animations = [];
+
+      function step(direction) {
+        for (const animation of animations) animation.cancel();
+        animations = [];
+        if (direction && items[index] instanceof HTMLMediaElement) items[index].pause();
+        const old = index;
+        index = (index + direction + items.length) % items.length;
+        const animated = direction && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        frames.forEach((frame, position) => {
+          const leaving = Boolean(animated && position === old);
+          frame.classList.toggle('is-leaving', leaving);
+          frame.hidden = position !== index && !leaving;
+          frame.inert = position !== index;
+        });
+        count.textContent = `${index + 1} / ${frames.length}`;
+        if (!animated) return;
+
+        const outgoing = frames[old];
+        const incoming = frames[index];
+        const timing = { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' };
+        const leave = outgoing.animate([
+          { transform: 'translateX(0)', opacity: 1 },
+          { transform: `translateX(${-direction * 25}%)`, opacity: 0 },
+        ], timing);
+        leave.onfinish = () => {
+          outgoing.hidden = true;
+          outgoing.classList.remove('is-leaving');
+        };
+        const enter = incoming.animate([
+          { transform: `translateX(${direction * 25}%)`, opacity: 0 },
+          { transform: 'translateX(0)', opacity: 1 },
+        ], timing);
+        animations = [leave, enter];
+      }
+      function button(label, direction) {
+        const control = document.createElement('button');
+        control.type = 'button';
+        control.className = direction < 0 ? 'imgstrip-nav prev' : 'imgstrip-nav next';
+        control.innerHTML = direction < 0
+          ? CHEVRON_SVG.replace('M9 5.5 15.5 12 9 18.5', 'M15 5.5 8.5 12 15 18.5')
+          : CHEVRON_SVG;
+        control.setAttribute('aria-label', label);
+        control.onclick = () => step(direction);
+        return control;
+      }
+      controls.append(button('上一项', -1), count, button('下一项', 1));
+      group.append(stage, controls);
+      step(0);
+      for (const original of originals) {
+        if (!original.textContent.trim() && !original.childElementCount) original.remove();
+      }
+    }
   }
 }
 

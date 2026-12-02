@@ -2,6 +2,8 @@ import { CHEVRON_SVG } from './image-strips.ts';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+export const wheelCards = new WeakMap();
+
 export function enhanceCards(root, signal) {
   for (const group of root.querySelectorAll('.lm-cards')) {
     const cards = [...group.querySelectorAll(':scope > .lm-card')];
@@ -47,13 +49,21 @@ export function enhanceCards(root, signal) {
       updateControls();
     }
 
+    let lastWheel = -Infinity;
+    wheelCards.set(group, direction => {
+      const now = performance.now();
+      if (now - lastWheel < 280) return true;
+      if (index + direction < 0 || index + direction >= cards.length) return false;
+      lastWheel = now;
+      move(direction);
+      return true;
+    });
+
     controls.append(count);
-    const previous = button(CHEVRON_SVG.replace('M9 5.5 15.5 12 9 18.5', 'M15 5.5 8.5 12 15 18.5'), '上一张', () => move(-1));
-    const next = button(CHEVRON_SVG, '下一张', () => move(1));
+    button(CHEVRON_SVG.replace('M9 5.5 15.5 12 9 18.5', 'M15 5.5 8.5 12 15 18.5'), '上一张', () => move(-1));
+    button(CHEVRON_SVG, '下一张', () => move(1));
     function updateControls() {
       count.textContent = `${index + 1} / ${cards.length}`;
-      previous.disabled = !autoplay && index === 0;
-      next.disabled = !autoplay && index === cards.length - 1;
     }
     updateControls();
     if (autoplay) {

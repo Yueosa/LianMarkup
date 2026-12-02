@@ -13,6 +13,24 @@ mod browser {
         static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
 
+    fn syntax_for_label(label: &str) -> Option<&'static syntect::parsing::SyntaxReference> {
+        let normalized = label.trim().to_ascii_lowercase();
+        let alias = match normalized.as_str() {
+            "shell" | "bash" | "zsh" | "sh-session" | "shellsession" | "console" => "sh",
+            "node" | "nodejs" | "javascriptreact" | "jsx" => "js",
+            "typescriptreact" | "tsx" => "ts",
+            "py3" | "python3" => "py",
+            "golang" => "go",
+            "csharp" => "cs",
+            "cplusplus" | "cxx" => "cpp",
+            "yml" => "yaml",
+            _ => return SYNTAXES.find_syntax_by_token(label.trim()),
+        };
+        SYNTAXES
+            .find_syntax_by_token(label.trim())
+            .or_else(|| SYNTAXES.find_syntax_by_token(alias))
+    }
+
     // JavaScript writes into this buffer before calling render.
     #[unsafe(no_mangle)]
     pub extern "C" fn prepare_input(len: usize) -> *mut u8 {
@@ -40,19 +58,18 @@ mod browser {
     #[unsafe(no_mangle)]
     pub extern "C" fn highlight() -> *const u8 {
         INPUT.with_borrow(|input| {
-            let highlighted =
-                serde_json::from_slice::<(String, String)>(input)
+            let highlighted = serde_json::from_slice::<(String, String)>(input)
+                .ok()
+                .and_then(|(language, code)| {
+                    let syntax = syntax_for_label(&language)?;
+                    syntect::html::highlighted_html_for_string(
+                        &code,
+                        &SYNTAXES,
+                        syntax,
+                        &THEMES.themes["base16-ocean.dark"],
+                    )
                     .ok()
-                    .and_then(|(language, code)| {
-                        let syntax = SYNTAXES.find_syntax_by_token(&language)?;
-                        syntect::html::highlighted_html_for_string(
-                            &code,
-                            &SYNTAXES,
-                            syntax,
-                            &THEMES.themes["base16-ocean.dark"],
-                        )
-                        .ok()
-                    });
+                });
             OUTPUT.with_borrow_mut(|output| {
                 *output = highlighted.unwrap_or_default().into_bytes();
                 output.as_ptr()

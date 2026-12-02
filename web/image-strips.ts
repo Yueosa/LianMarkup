@@ -4,7 +4,8 @@ export function buildImageStrips(prose: HTMLElement): Array<() => void> {
   const layouts: Array<() => void> = [];
   const groups = new Map<string, HTMLImageElement[]>();
   prose.querySelectorAll<HTMLImageElement>('img[data-group]').forEach((img) => {
-    const scope = img.closest('.lm-card');
+    if (img.closest('.lm-player-group')) return;
+    const scope = img.closest('.lm-card, .lm-col');
     if (scope && scope !== prose) return;
     const key = img.dataset.group ?? '';
     if (!key) return;
@@ -36,8 +37,13 @@ export function buildImageStrips(prose: HTMLElement): Array<() => void> {
     next.innerHTML = CHEVRON_SVG;
     const counter = document.createElement('p');
     counter.className = 'imgstrip-count';
+    const caption = document.createElement('p');
+    caption.className = 'lm-media-caption imgstrip-caption';
     strip.append(viewport, prev, next, counter);
-    anchorBlock.parentNode?.insertBefore(strip, anchorBlock.nextSibling);
+    const displayed = document.createElement('div');
+    displayed.className = 'imgstrip-media';
+    displayed.append(strip, caption);
+    anchorBlock.after(displayed);
     // 把组内图片挪进轨道，并清掉变空的段落壳
     const shells = new Set<Element>();
     for (const img of images) {
@@ -46,7 +52,7 @@ export function buildImageStrips(prose: HTMLElement): Array<() => void> {
       if (shell && shell !== strip && shell.textContent?.trim() === '' && !shell.querySelector('img, input, a')) shells.add(shell);
     }
     shells.forEach((shell) => shell.remove());
-    layouts.push(initStrip(strip, images, prev, next, counter));
+    layouts.push(initStrip(strip, images, prev, next, counter, caption));
   }
   return layouts;
 }
@@ -57,6 +63,7 @@ function initStrip(
   prev: HTMLButtonElement,
   next: HTMLButtonElement,
   counter: HTMLElement,
+  caption: HTMLElement,
 ): () => void {
   const count = images.length;
   let active = 0;
@@ -68,11 +75,16 @@ function initStrip(
     return { s: 0.6, o: 0, z: 0, sat: 0.5 };
   };
   const layout = () => {
-    const height = images[0].offsetHeight || 305;
+    const height = Math.min(305, Math.max(1, (strip.clientHeight - 16) / scaleOf(0)));
+    const availableWidth = Math.max(1, (strip.clientWidth - 16) / scaleOf(0));
     const widths = images.map((img) => {
       const naturalW = img.naturalWidth || 4;
       const naturalH = img.naturalHeight || 3;
-      return Math.min(height * 1.9, Math.max(height * 0.45, (height * naturalW) / naturalH));
+      const naturalWidth = Math.min(height * 1.9, Math.max(height * 0.45, height * naturalW / naturalH));
+      const width = img.dataset.width ?? '';
+      if (!/^\d+(?:\.\d+)?(?:%|px|rem|em|vw)$/.test(width)) return Math.min(naturalWidth, availableWidth);
+      img.style.width = width;
+      return Math.min(img.offsetWidth || naturalWidth, availableWidth);
     });
     const offsets = new Array<number>(count).fill(0);
     const dists = new Array<number>(count).fill(0);
@@ -93,6 +105,7 @@ function initStrip(
       const dist = dists[index];
       const state = stateOf(Math.abs(dist));
       img.style.width = `${widths[index]}px`;
+      img.style.height = `${height}px`;
       img.style.setProperty('--off', `${offsets[index]}px`);
       img.style.setProperty('--s', String(state.s));
       img.style.setProperty('--o', String(state.o));
@@ -107,6 +120,8 @@ function initStrip(
       };
     });
     counter.textContent = `${active + 1} / ${count}`;
+    caption.textContent = images[active].alt;
+    caption.hidden = !images[active].alt.trim();
   };
   prev.addEventListener('click', (event) => {
     event.stopPropagation();

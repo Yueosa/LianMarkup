@@ -95,6 +95,11 @@ rm -rf /
 ~~~
 支持内嵌块级语法
 ~~~
++++
+这里是单独的一行
+===
+右边的行自动合并了
+===
 |||
 ~~~~
 
@@ -114,9 +119,38 @@ rm -rf /
 ~~~
 支持内嵌块级语法
 ~~~
++++
+这里是单独的一行
+===
+右边的行自动合并了
+===
 |||
 
 `|||` 声明一个行列块, 使用 `===` 来创造列, `+++` 新建行
+
+如果想在格子里再写行列块, 外层多写几个竖线就行了. 例如最外层写五个, 中间四个, 最里面三个, 每层用相同数量的竖线来闭合:
+
+~~~~
+||||| 外层
+|||| 中间层
+||| 内层
+这里是最里面的左格
+===
+这是最里面的右格
+|||
+||||
+|||||
+~~~~
+
+||||| 外层
+|||| 中间层
+||| 内层
+这里是最里面的左格
+===
+这是最里面的右格
+|||
+||||
+|||||
 
 ## 标题 {#headings}
 
@@ -327,6 +361,18 @@ rm -rf /
 > 其实所有的媒体块都支持 `width` 和 `group` 属性
 
 
+
+视频和音频也用嵌入链接, 只要把 `type` 写清楚就好. 描述会显示在播放器下面, 如果同组展示, 切换的时候描述也会跟着换:
+
+~~~
+![花朵短片](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4){type=video width=80% group=media-demo}
+![一段恐龙音效](https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3){type=audio width=80% group=media-demo}
+~~~
+
+看起来就是这样:
+
+![花朵短片](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4){type=video width=80% group=media-demo}
+![一段恐龙音效](https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3){type=audio width=80% group=media-demo}
 
 ## 引用与分割线
 

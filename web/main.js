@@ -1,9 +1,10 @@
-import { enhanceCards } from './cards.js';
+import { parseDocument as parseYaml } from 'yaml';
+import { enhanceCards, wheelCards } from './cards.js';
 import { buildImageStrips } from './image-strips.ts';
 import './style.css';
 import './yukilog.css';
 import exampleSource from '../examples/first-post.ly?raw';
-import { enhance, fragment, loadParser } from './render.js';
+import { enhance, fragment, frameStandaloneMedia, loadParser, mediaScope } from './render.js';
 
 const byId = (id) => document.getElementById(id);
 const source = byId('source');
@@ -89,6 +90,9 @@ const article = byId('article');
 const notes = byId('notes');
 const toc = byId('toc');
 const notePop = byId('note-pop');
+let openNotes = [];
+let noteOrigin;
+const noteElements = new Map();
 const status = byId('status');
 const exampleButtons = [byId('examples'), byId('examples-mobile')];
 const previewScroll = byId('preview-scroll');
@@ -116,17 +120,35 @@ function setMode(view) {
   byId('preview-label').textContent = showExamples ? '语法示例' : '实时预览';
 }
 
+function frontMatterTitle(source) {
+  const lines = source.replace(/\r\n/g, '\n').split('\n');
+  if (lines[0] !== '---') return '';
+  const end = lines.findIndex((line, index) => index > 0 && line.trimEnd() === '---');
+  if (end < 0) return '';
+  const metadata = parseYaml(lines.slice(1, end).join('\n'));
+  if (metadata.errors.length) return '';
+  const title = metadata.get('title');
+  return typeof title === 'string' ? title.trim() : '';
+}
+
 function render() {
   if (!parse) return;
   try {
-    const doc = showExamples ? (exampleDocument ??= parse(exampleSource)) : parse(source.value);
+    const manuscript = showExamples ? exampleSource : source.value;
+    const doc = showExamples ? (exampleDocument ??= parse(manuscript)) : parse(manuscript);
     if (!showExamples) lastSource = source.value;
     cardEffects?.abort();
     cardEffects = new AbortController();
     article.replaceChildren(fragment(doc.html));
     notePop.hidePopover();
     toc.parentElement.querySelector(':scope > .article-title')?.remove();
-    const title = article.querySelector(':scope > h1:first-child');
+    const firstHeading = article.querySelector(':scope > h1:first-child');
+    const metadataTitle = frontMatterTitle(manuscript);
+    let title = firstHeading;
+    if (metadataTitle && firstHeading?.textContent.trim() !== metadataTitle) {
+      title = document.createElement('h1');
+      title.textContent = metadataTitle;
+    }
     if (title) {
       title.classList.add('article-title');
       toc.before(title);
@@ -150,23 +172,45 @@ function render() {
       toc.append(details);
     }
     notes.replaceChildren();
+    noteElements.clear();
     if (doc.notes.length) {
       const kicker = document.createElement('p');
       kicker.className = 'rail-kicker post-notes-kicker';
       kicker.textContent = 'Notes · 旁注';
       notes.append(kicker);
+      const children = new Map();
       for (const note of doc.notes) {
-        const item = document.createElement('div');
-        item.className = 'post-note';
-        item.id = anchorId(note.anchor);
-        const number = document.createElement('span');
-        number.className = 'sn-no post-note-index';
-        number.textContent = String(note.index).padStart(2, '0');
-        const body = document.createElement('span');
-        body.className = 'sn-body';
-        body.append(fragment(note.html));
-        item.append(number, body);
-        notes.append(item);
+        const separator = note.anchor.lastIndexOf('.');
+        const parent = separator < 0 ? '' : note.anchor.slice(0, separator);
+        if (!children.has(parent)) children.set(parent, []);
+        children.get(parent).push(note);
+      }
+      for (const root of children.get('') ?? []) {
+        const group = document.createElement('div');
+        group.className = 'post-note-group';
+        group.dataset.anchor = root.anchor;
+        const pending = [{ note: root, depth: 0 }];
+        while (pending.length) {
+          const { note, depth } = pending.pop();
+          const item = document.createElement('div');
+          item.className = 'post-note';
+          item.id = anchorId(note.anchor);
+          item.style.setProperty('--note-depth', Math.min(depth, 3));
+          const number = document.createElement('span');
+          number.className = 'sn-no post-note-index';
+          const label = note.anchor.slice('note-'.length);
+          number.textContent = depth ? label : label.padStart(2, '0');
+          const body = document.createElement('span');
+          body.className = 'sn-body';
+          body.append(fragment(note.html));
+          item.append(number, body);
+          noteElements.set(item.id, item);
+          group.append(item);
+          for (const child of [...(children.get(note.anchor) ?? [])].reverse()) {
+            pending.push({ note: child, depth: depth + 1 });
+          }
+        }
+        notes.append(group);
       }
     }
     notes.hidden = !doc.notes.length;
@@ -187,8 +231,9 @@ function render() {
       }
       enhance(root);
     }
-    const stripRoots = [article, ...article.querySelectorAll('.lm-card'), notes];
+    const stripRoots = [article, ...article.querySelectorAll('.lm-card, .lm-col'), notes];
     strips = stripRoots.flatMap(buildImageStrips);
+    for (const root of [article, notes, ...(title ? [title] : [])]) frameStandaloneMedia(root);
     enhanceCards(article, cardEffects.signal);
     updateRails();
     status.hidden = true;
@@ -216,20 +261,18 @@ function tocList(items) {
   list.className = 'toc-mobile-list';
   let index = 0;
   function visit(item) {
-    if (item.level === 2 || item.level === 3) {
-      const link = anchorLink(item.id, '');
-      link.className = 'post-toc-item level-' + item.level;
-      if (item.level === 2) {
-        const number = document.createElement('span');
-        number.className = 'no';
-        number.textContent = String(++index).padStart(2, '0');
-        link.append(number);
-      }
-      const label = document.createElement('span');
-      label.textContent = item.text;
-      link.append(label);
-      list.append(link);
+    const link = anchorLink(item.id, '');
+    link.className = 'post-toc-item level-' + item.level;
+    if (item.level === 2) {
+      const number = document.createElement('span');
+      number.className = 'no';
+      number.textContent = String(++index).padStart(2, '0');
+      link.append(number);
     }
+    const label = document.createElement('span');
+    label.textContent = item.text;
+    link.append(label);
+    list.append(link);
     item.children.forEach(visit);
   }
   items.forEach(visit);
@@ -331,36 +374,124 @@ function moveImage(step) {
 function activate(target) {
   const spoiler = target.closest('.lm-spoiler');
   if (spoiler && !target.closest('a, img')) {
-    spoiler.setAttribute('aria-pressed', String(spoiler.getAttribute('aria-pressed') !== 'true'));
+    const revealed = spoiler.getAttribute('aria-pressed') !== 'true';
+    spoiler.setAttribute('aria-pressed', String(revealed));
+    spoiler.classList.toggle('revealed', revealed);
   }
   if (target.matches('img[src][role="button"]')) {
     const group = target.dataset.group;
-    const scope = target.closest('.lm-card, #article, #notes');
+    const scope = mediaScope(target, target.closest('.lm-player-group, #article, #notes, #note-pop, .article-title'));
     gallery = group ? [...scope.querySelectorAll('img[src][role="button"]')]
       .filter(image => image.dataset.group === group &&
-        image.closest('.lm-card, #article, #notes') === scope) : [target];
+        mediaScope(image, scope) === scope && !image.closest('[hidden]')) : [target];
     imageIndex = gallery.indexOf(target);
     lightbox.showModal();
     showImage();
   }
 }
 
-previewScroll.addEventListener('click', event => {
+function closeNoteCards(from) {
+  openNotes.length = from;
+  while (notePop.children.length > from) notePop.lastElementChild.remove();
+  if (!from) notePop.hidePopover();
+}
+
+function showNoteCard(note, level) {
+  closeNoteCards(level);
+  const card = document.createElement('section');
+  card.className = 'note-pop-card';
+  card.dataset.level = level;
+  const header = document.createElement('header');
+  const number = note.querySelector('.sn-no').cloneNode(true);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '×';
+  close.setAttribute('aria-label', `关闭旁注 ${number.textContent}`);
+  close.onclick = () => closeNoteCards(level);
+  header.append(number, close);
+  const body = note.querySelector('.sn-body').cloneNode(true);
+  for (const node of body.querySelectorAll('[id]')) node.removeAttribute('id');
+  card.append(header, body);
+  openNotes.push(note);
+  notePop.append(card);
+  if (!notePop.matches(':popover-open')) notePop.showPopover();
+
+  const left = Math.max(12, Math.min(noteOrigin.left, innerWidth - notePop.offsetWidth - 12));
+  const top = Math.max(12, Math.min(noteOrigin.bottom + 8, innerHeight - notePop.offsetHeight - 12));
+  Object.assign(notePop.style, { left: `${left}px`, top: `${top}px` });
+  notePop.scrollTop = notePop.scrollHeight;
+}
+
+notePop.addEventListener('click', event => {
   const link = event.target.closest('.lm-noteref a');
-  const note = link && byId(link.hash.slice(1));
-  if (!note) {
+  const child = link && noteElements.get(link.hash.slice(1));
+  if (!child) {
     activate(event.target);
     return;
   }
   event.preventDefault();
-  notePop.replaceChildren(...[...note.childNodes].map(node => node.cloneNode(true)));
-  notePop.showPopover();
-  const rect = link.getBoundingClientRect();
-  const left = Math.max(12, Math.min(rect.left, innerWidth - notePop.offsetWidth - 12));
-  const below = rect.bottom + 8;
-  const top = below + notePop.offsetHeight <= innerHeight - 12
-    ? below : Math.max(12, rect.top - notePop.offsetHeight - 8);
-  Object.assign(notePop.style, { left: `${left}px`, top: `${top}px` });
+  const level = Number(link.closest('.note-pop-card').dataset.level) + 1;
+  showNoteCard(child, level);
+});
+notePop.addEventListener('beforetoggle', event => {
+  if (event.newState === 'closed') {
+    openNotes = [];
+    notePop.replaceChildren();
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && notePop.matches(':popover-open') && openNotes.length > 1) {
+    event.preventDefault();
+    closeNoteCards(openNotes.length - 1);
+  }
+});
+
+previewScroll.addEventListener('wheel', event => {
+  if (!event.cancelable || event.defaultPrevented || event.ctrlKey || event.shiftKey ||
+      !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+      notePop.contains(event.target)) return;
+  const direction = Math.sign(event.deltaY);
+  for (let node = event.target; node && node !== previewScroll; node = node.parentElement) {
+    if (!(node instanceof HTMLElement)) continue;
+    if (wheelCards.get(node)?.(direction)) {
+      event.preventDefault();
+      return;
+    }
+    if (!node.matches('pre, .lm-cols, .table-scroll, .lm-math') ||
+        !['auto', 'scroll'].includes(getComputedStyle(node).overflowX)) continue;
+    const limit = node.scrollWidth - node.clientWidth;
+    if (limit < 1 || (direction > 0 ? node.scrollLeft >= limit - 1 : node.scrollLeft <= 0)) continue;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? node.clientWidth : 1;
+    node.scrollLeft += event.deltaY * unit;
+    event.preventDefault();
+    return;
+  }
+}, { passive: false });
+
+previewScroll.addEventListener('click', event => {
+  if (notePop.contains(event.target)) return;
+  const link = event.target.closest('.lm-noteref a');
+  const note = link && noteElements.get(link.hash.slice(1));
+  if (!note) {
+    const anchor = event.target.closest('a[href^="#"]');
+    const target = anchor && byId(anchor.getAttribute('href').slice(1));
+    if (target && previewScroll.contains(target) && !event.ctrlKey && !event.metaKey &&
+        !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      stopFollowing();
+      const top = previewScroll.scrollTop + target.getBoundingClientRect().top -
+        previewScroll.getBoundingClientRect().top - 16;
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+      previewScroll.scrollTo({ top, behavior });
+      history.pushState(null, '', anchor.hash);
+      return;
+    }
+    activate(event.target);
+    return;
+  }
+  event.preventDefault();
+  noteOrigin = link.getBoundingClientRect();
+  showNoteCard(note, 0);
 });
 previewScroll.addEventListener('keydown', (event) => {
   if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role="button"]')) {
@@ -374,6 +505,23 @@ lightbox.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowLeft') moveImage(-1);
   if (event.key === 'ArrowRight') moveImage(1);
 });
+let leaveOnTab = false;
+source.addEventListener('blur', () => { leaveOnTab = false; });
+source.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    leaveOnTab = true;
+    return;
+  }
+  const leave = leaveOnTab;
+  leaveOnTab = false;
+  if (event.key !== 'Tab' || leave || event.shiftKey || event.ctrlKey ||
+      event.altKey || event.metaKey || event.isComposing) return;
+  event.preventDefault();
+  if (document.execCommand('insertText', false, '    ')) return;
+  source.setRangeText('    ', source.selectionStart, source.selectionEnd, 'end');
+  source.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
 source.addEventListener('input', () => {
   clearTimeout(typingTimer);
   clearTimeout(saveTimer);
@@ -426,40 +574,50 @@ byId('theme').onchange = event => {
 };
 const lock = byId('lock');
 let followFrame = 0;
+let followTarget = 0;
+let previousFollowTime = 0;
+let followPosition = 0;
+
 function stopFollowing() {
   cancelAnimationFrame(followFrame);
   followFrame = 0;
 }
+
 function follow() {
-  stopFollowing();
   if (showExamples || document.body.classList.contains('single') ||
       lock.getAttribute('aria-pressed') !== 'true' ||
-      !source.clientHeight || !previewScroll.clientHeight) return;
-  const fraction = source.scrollTop / Math.max(1, source.scrollHeight - source.clientHeight);
-  const target = fraction * (previewScroll.scrollHeight - previewScroll.clientHeight);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    previewScroll.scrollTop = target;
+      !source.clientHeight || !previewScroll.clientHeight) {
+    stopFollowing();
     return;
   }
-  let previous = performance.now();
-  let position = previewScroll.scrollTop;
-  function step(now) {
-    const weight = 1 - Math.exp(-(now - previous) / 85);
-    previous = now;
-    position += (target - position) * weight;
-    if (Math.abs(target - position) < 0.75) {
-      previewScroll.scrollTop = target;
-      followFrame = 0;
-      return;
-    }
-    previewScroll.scrollTop = position;
-    followFrame = requestAnimationFrame(step);
-  }
-  followFrame = requestAnimationFrame(step);
+  const sourceRange = Math.max(1, source.scrollHeight - source.clientHeight);
+  const fraction = Math.min(1, Math.max(0, source.scrollTop / sourceRange));
+  followTarget = fraction * Math.max(0, previewScroll.scrollHeight - previewScroll.clientHeight);
+  if (followFrame) return;
+  previousFollowTime = performance.now();
+  followPosition = previewScroll.scrollTop;
+  followFrame = requestAnimationFrame(stepFollow);
 }
+
+function stepFollow(now) {
+  const range = Math.max(0, previewScroll.scrollHeight - previewScroll.clientHeight);
+  const target = Math.min(followTarget, range);
+  const current = previewScroll.scrollTop;
+  const weight = 1 - Math.exp(-(now - previousFollowTime) / 85);
+  previousFollowTime = now;
+  if (Math.abs(followPosition - current) > 1) followPosition = current;
+  followPosition += (target - followPosition) * weight;
+  const done = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    Math.abs(target - followPosition) < .75;
+  previewScroll.scrollTo({ top: done ? target : followPosition, behavior: 'instant' });
+  followFrame = done ? 0 : requestAnimationFrame(stepFollow);
+}
+
 lock.onclick = () => {
-  lock.setAttribute('aria-pressed', String(lock.getAttribute('aria-pressed') !== 'true'));
-  follow();
+  const enabled = lock.getAttribute('aria-pressed') !== 'true';
+  lock.setAttribute('aria-pressed', String(enabled));
+  stopFollowing();
+  if (enabled) follow();
 };
 source.addEventListener('scroll', follow);
 function layout(single) {
@@ -506,8 +664,8 @@ function updateRails() {
   notes.classList.toggle('rail', rail);
   let bottom = 0;
   const origin = notes.getBoundingClientRect().top;
-  for (const note of notes.querySelectorAll(':scope > .post-note')) {
-    const ref = byId(note.id.replace('user-content-note-', 'user-content-noteref-'));
+  for (const note of notes.querySelectorAll(':scope > .post-note-group')) {
+    const ref = byId(anchorId(note.dataset.anchor.replace(/^note-/, 'noteref-')));
     if (!rail || !ref) { note.style.top = ''; continue; }
     const top = Math.max(bottom, ref.getBoundingClientRect().top - origin - 4);
     note.style.top = top + 'px';

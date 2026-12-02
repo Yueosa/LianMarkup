@@ -23,10 +23,6 @@
       line-height: 2;
     }
 
-    .article-page .prose > h1:first-child {
-      display: none;
-    }
-
     .prose p {
       margin: 0 0 1.5em;
     }
@@ -683,7 +679,7 @@
       line-height: 0;
     }
 
-    .prose .lm-noteref a {
+    :is(.prose, #notes, #note-pop, .article-title) .lm-noteref a {
       display: inline-block;
       padding: 0 1px;
       color: var(--secondary-d) !important;
@@ -698,18 +694,18 @@
         color 250ms ease;
     }
 
-    .prose .lm-noteref a::before {
+    :is(.prose, #notes, #note-pop, .article-title) .lm-noteref a::before {
       content: '[';
       color: var(--faint);
     }
 
-    .prose .lm-noteref a::after {
+    :is(.prose, #notes, #note-pop, .article-title) .lm-noteref a::after {
       content: ']';
       color: var(--faint);
     }
 
-    .prose .lm-noteref a:hover,
-    .prose .lm-noteref a.hl {
+    :is(.prose, #notes, #note-pop, .article-title) .lm-noteref a:hover,
+    :is(.prose, #notes, #note-pop, .article-title) .lm-noteref a.hl {
       background: color-mix(in srgb, var(--secondary) 22%, transparent);
     }
 
@@ -840,7 +836,6 @@
 .preview-scroll[data-ssr="1"] {
     /* ---------- 正文排版 ---------- */
     .prose{font-size:16.5px;line-height:2}
-    .article-page .prose>h1:first-child{display:none}
     .prose p{margin:0 0 1.5em}
     .prose h2{margin:2.2em 0 1em;padding-bottom:10px;border-bottom:1px solid var(--line);font-family:var(--serif);font-size:24px;font-weight:700;line-height:1.5}
     .prose h3{position:relative;margin:1.9em 0 .8em;padding-left:13px;font-family:var(--serif);font-size:19px;font-weight:700;line-height:1.55}
@@ -888,9 +883,10 @@
     .prose .lm-fold>*:last-child{margin-bottom:12px}
     .prose .lm-spoiler{padding:1px 5px;border-radius:4px;background:color-mix(in srgb,var(--ink) 85%,transparent);color:transparent;cursor:pointer;transition:color .3s ease,background .3s ease}
     .prose .lm-spoiler:hover,.prose .lm-spoiler:active{background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink)}
-    .prose .lm-noteref a{display:inline-block;padding:0 1px;color:var(--red);font-family:var(--mono);font-size:.72em;font-weight:700;line-height:1.5;text-decoration:none}
-    .prose .lm-noteref a::before{content:'[';color:var(--faint)}
-    .prose .lm-noteref a::after{content:']';color:var(--faint)}
+    .lm-noteref{line-height:0}
+    :is(.prose, #notes, #note-pop, .article-title) .lm-noteref a{display:inline-block;padding:0 1px;color:var(--red);font-family:var(--mono);font-size:.72em;font-weight:700;line-height:1.5;text-decoration:none}
+    :is(.prose, #notes, #note-pop, .article-title) .lm-noteref a::before{content:'[';color:var(--faint)}
+    :is(.prose, #notes, #note-pop, .article-title) .lm-noteref a::after{content:']';color:var(--faint)}
     .prose .lm-math{margin:1.5em 0;padding:12px 16px;overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--mono);font-size:14px;white-space:pre-wrap}
     .prose span.lm-math{padding:2px 6px;margin:0;white-space:nowrap}
     .prose .lm-verbatim{border:1px dashed color-mix(in srgb,var(--faint) 55%,transparent);background:var(--soft);color:var(--muted)}
