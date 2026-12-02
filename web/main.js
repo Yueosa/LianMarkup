@@ -493,6 +493,14 @@ divider.onkeydown = event => {
 let strips = [];
 function updateRails() {
   const wide = getComputedStyle(document.querySelector('.reading')).display === 'grid';
+  const details = toc.querySelector('details');
+  if (details && details.dataset.wide !== String(wide)) {
+    details.dataset.wide = String(wide);
+    details.className = wide ? 'post-toc-rail' : 'post-toc-mobile';
+    details.open = wide;
+    const summary = details.querySelector('summary');
+    summary.tabIndex = wide ? -1 : 0;
+  }
   for (const layoutStrip of strips) layoutStrip();
   const rail = wide && previewScroll.dataset.ssr === '0';
   notes.classList.toggle('rail', rail);
