@@ -5,11 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LianMarkup Editor</title>
   <link rel="icon" href="https://q1.qlogo.cn/g?b=qq&amp;nk=1303028790&amp;s=140">
+  <script>
+    try {
+      if (localStorage.getItem('lianmarkup-editor:color-scheme') === 'dark') {
+        document.documentElement.dataset.colorScheme = 'dark';
+      }
+    } catch {}
+  </script>
 </head>
 <body>
   <header class="masthead">
     <h1>LianMarkup Editor</h1>
     <div class="controls">
+      <button id="color-scheme" type="button" aria-pressed="false">深色主题</button>
       <button id="layout" title="切换工作区布局">切换到单栏</button><div class="mobile-switch" role="group" aria-label="工作区">
         <button id="edit" type="button" aria-pressed="true">编辑</button>
         <button id="preview" type="button" aria-pressed="false">预览</button>

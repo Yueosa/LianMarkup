@@ -1217,3 +1217,32 @@
 .preview-scroll[data-ssr="0"] #toc .post-toc-item { color:var(--faint); }
 .preview-scroll[data-ssr="0"] #toc .post-toc-item.is-active { color:var(--primary-d); }
 .preview-scroll[data-ssr="1"] #toc .no { display:none; }
+
+[data-color-scheme="dark"] .preview-scroll[data-ssr] {
+  --page: #18212c;
+  --paper: #1d2632;
+  --surface: #23303e;
+  --surface-soft: #2b3948;
+  --soft: var(--surface-soft);
+  --ink: #e1e8ef;
+  --muted: #aab9ca;
+  --faint: #93a5b8;
+  --line: #3a4a5d;
+  --primary: #8bc7eb;
+  --primary-d: #93c9f3;
+  --secondary: #cf8ea7;
+  --secondary-d: #eda9bf;
+  --red: #eda9bf;
+  --blue: #93c9f3;
+}
+[data-color-scheme="dark"] .preview-scroll[data-ssr="1"] {
+  --paper: #262322;
+  --surface: #302b29;
+  --surface-soft: #3b3431;
+  --ink: #efe5d9;
+  --muted: #c7baad;
+  --faint: #b4a494;
+  --line: #4c4240;
+  --red: #f3a8aa;
+  --blue: #a8c5f8;
+}

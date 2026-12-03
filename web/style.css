@@ -574,3 +574,58 @@ body:not(.single) #workspace:not([data-view="examples"]):has(#lock[aria-pressed=
 .lm-player-stage .is-leaving { pointer-events:none; }
 .lm-player-stage video { aspect-ratio:16/9; object-fit:contain; width:min(100%,38rem); }
 .lm-player-stage .has-media-width video { width:100%; }
+
+:root[data-color-scheme="dark"] {
+  color-scheme: dark;
+  color: #e1e8ef;
+  background: #141a22;
+  --paper: #1c2530;
+  --line: #394859;
+  --muted: #a7b6c6;
+  --accent: #36678b;
+  --lm-editor-heading: #f2afcf;
+  --lm-editor-keyword: #dfacd3;
+  --lm-editor-columns: #83cff5;
+  --lm-editor-verbatim: #f4b17f;
+  --lm-editor-cards: #d0aff8;
+  --lm-editor-string: #a3d7ad;
+  --lm-editor-link: #8acaf1;
+  --lm-editor-attribute: #efc08b;
+  --lm-editor-comment: #a7b6c6;
+}
+[data-color-scheme="dark"] * { scrollbar-color: #52657a transparent; }
+[data-color-scheme="dark"] :is(.mobile-switch, #theme) { background: #273645; color: #e1e8ef; border-color: var(--line); }
+[data-color-scheme="dark"] .theme-picker::after { border-color: #a7b6c6; }
+[data-color-scheme="dark"] #divider:hover { background-color: #273645; }
+[data-color-scheme="dark"] #source-editor .cm-cursor { border-left-color: #e1e8ef; }
+[data-color-scheme="dark"] #source-editor :is(.cm-selectionBackground, .cm-selectionMatch) { background: #365471; }
+[data-color-scheme="dark"] #source-editor .cm-content ::selection { background: #365471; }
+[data-color-scheme="dark"] #source-editor :is(.cm-panels, .cm-tooltip, .cm-foldPlaceholder) {
+  background: #273645;
+  color: #e1e8ef;
+  border-color: var(--line);
+}
+[data-color-scheme="dark"] #source-editor :is(.cm-button, .cm-textfield) {
+  background: var(--paper);
+  color: inherit;
+  border-color: var(--line);
+}
+[data-color-scheme="dark"] #delete-draft:not(.confirm-delete) { color: #f3aaa4; }
+[data-color-scheme="dark"] #delete-draft:hover:not(.confirm-delete) { background: #3d2930; }
+[data-color-scheme="dark"] #preview-scroll .prose :is(blockquote, .lm-fold, .lm-callout, :not(pre) > code, th) {
+  background: var(--surface-soft);
+}
+[data-color-scheme="dark"] #preview-scroll .imgstrip-nav {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+[data-color-scheme="dark"] #preview-scroll .imgstrip-nav:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--primary-d, var(--blue));
+}
+[data-color-scheme="dark"] #preview-scroll .imgstrip-nav:disabled {
+  color: var(--faint);
+  scale: none;
+}
+[data-color-scheme="dark"] #preview-scroll img[src^="data:image/svg+xml"] { background: #f2f5f9; border-radius: 6px; }

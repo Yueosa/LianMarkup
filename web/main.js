@@ -8,6 +8,21 @@ import exampleSource from '../examples/first-post.ly?raw';
 import { enhance, fragment, frameStandaloneMedia, loadParser, mediaScope } from './render.js';
 
 const byId = (id) => document.getElementById(id);
+const colorSchemeButton = byId('color-scheme');
+const root = document.documentElement;
+const darkTheme = () => root.dataset.colorScheme === 'dark';
+colorSchemeButton.setAttribute('aria-pressed', String(darkTheme()));
+colorSchemeButton.addEventListener('click', () => {
+  const next = darkTheme() ? 'light' : 'dark';
+  root.dataset.colorScheme = next;
+  colorSchemeButton.setAttribute('aria-pressed', String(next === 'dark'));
+  try {
+    localStorage.setItem('lianmarkup-editor:color-scheme', next);
+  } catch {
+    // The active theme still works when storage is unavailable.
+  }
+});
+
 const sourceSeed = byId('source');
 const sourceHost = document.createElement('div');
 sourceHost.id = 'source-editor';
