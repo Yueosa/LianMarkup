@@ -125,6 +125,26 @@ textarea {
 .prose td, .prose th { padding: .3rem .55rem; border: 1px solid var(--line); }
 .prose th { background: #edf2ed; }
 .lm-star { list-style: '★  '; }
+.lm-list-gap { list-style: none; }
+.prose ol.lm-numbered-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: .3em;
+  padding-inline-start: 0;
+}
+.lm-numbered-list > li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.lm-numbered-label {
+  color: var(--primary-d, var(--accent));
+  font-weight: 600;
+  white-space: nowrap;
+}
+[data-ssr="1"] .lm-numbered-label { color: var(--red); }
+.lm-numbered-body { min-width: 0; }
+.lm-numbered-body > .lm-numbered-list { margin-inline-start: .75em; }
 .diff-add { color: #1d622d; background: #e1f4e5; }
 .diff-delete { color: #a12727; background: #f9e7e5; }
 .diff-hunk { color: #415a8c; }

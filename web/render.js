@@ -36,7 +36,7 @@ export function fragment(html) {
       'table', 'thead', 'tbody', 'tr', 'th', 'td',
     ],
     ALLOWED_ATTR: ['href', 'src', 'alt', 'class', 'id', 'open', 'type', 'disabled',
-      'checked', 'start', 'data-kind', 'data-width', 'data-group', 'data-autoplay', 'controls', 'preload', 'aria-label', 'style'],
+      'checked', 'start', 'value', 'data-list-label', 'data-kind', 'data-width', 'data-group', 'data-autoplay', 'controls', 'preload', 'aria-label', 'style'],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
     SANITIZE_NAMED_PROPS: true,
@@ -53,7 +53,31 @@ export function fragment(html) {
   return clean;
 }
 
+function alignOrderedLists(root) {
+  for (const list of root.querySelectorAll('ol:not(.lm-numbered-list)')) {
+    list.classList.add('lm-numbered-list');
+    list.setAttribute('role', 'list');
+    let number = list.start;
+    for (const item of list.children) {
+      if (item.tagName !== 'LI') continue;
+      if (item.hasAttribute('value')) number = item.value;
+      item.setAttribute('role', 'listitem');
+
+      const label = document.createElement('span');
+      label.className = 'lm-numbered-label';
+      label.textContent = item.dataset.listLabel ?? `${number}.`;
+      const body = document.createElement('div');
+      body.className = 'lm-numbered-body';
+      body.append(...item.childNodes);
+      item.append(label, body);
+      number += 1;
+    }
+  }
+}
+
 export function enhance(root) {
+  alignOrderedLists(root);
+
   for (const grid of root.querySelectorAll('.lm-cols-grid')) {
     mergeEmptyCells(grid);
   }
