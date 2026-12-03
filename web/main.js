@@ -1,3 +1,4 @@
+import { mountLianMarkupEditor } from './packages/editor/index.js';
 import { parseDocument as parseYaml } from 'yaml';
 import { enhanceCards, wheelCards } from './cards.js';
 import { buildImageStrips } from './image-strips.ts';
@@ -7,7 +8,10 @@ import exampleSource from '../examples/first-post.ly?raw';
 import { enhance, fragment, frameStandaloneMedia, loadParser, mediaScope } from './render.js';
 
 const byId = (id) => document.getElementById(id);
-const source = byId('source');
+const sourceSeed = byId('source');
+const sourceHost = document.createElement('div');
+sourceHost.id = 'source-editor';
+sourceSeed.replaceWith(sourceHost);
 const draftKey = 'lianmarkup-editor:draft';
 const draftWarning = byId('draft-warning');
 const autosave = byId('autosave');
@@ -20,11 +24,13 @@ const deleteDraft = byId('delete-draft');
 try {
   enabled = localStorage.getItem(preferenceKey) !== 'off';
   const draft = localStorage.getItem(draftKey);
-  if (draft !== null) source.value = draft;
+  if (draft !== null) sourceSeed.value = draft;
   saveState.textContent = draft !== null ? '已保存' : '未保存';
 } catch {
   draftWarning.hidden = false;
 }
+const source = mountLianMarkupEditor(sourceHost, { value: sourceSeed.value, onChange: onSourceInput });
+const sourceScroll = source.scrollDOM;
 autosave.setAttribute('aria-pressed', String(enabled));
 function saveDraft() {
   clearTimeout(typingTimer);
@@ -505,24 +511,7 @@ lightbox.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowLeft') moveImage(-1);
   if (event.key === 'ArrowRight') moveImage(1);
 });
-let leaveOnTab = false;
-source.addEventListener('blur', () => { leaveOnTab = false; });
-source.addEventListener('keydown', event => {
-  if (event.key === 'Escape') {
-    leaveOnTab = true;
-    return;
-  }
-  const leave = leaveOnTab;
-  leaveOnTab = false;
-  if (event.key !== 'Tab' || leave || event.shiftKey || event.ctrlKey ||
-      event.altKey || event.metaKey || event.isComposing) return;
-  event.preventDefault();
-  if (document.execCommand('insertText', false, '    ')) return;
-  source.setRangeText('    ', source.selectionStart, source.selectionEnd, 'end');
-  source.dispatchEvent(new Event('input', { bubbles: true }));
-});
-
-source.addEventListener('input', () => {
+function onSourceInput() {
   clearTimeout(typingTimer);
   clearTimeout(saveTimer);
   saveState.textContent = '正在输入';
@@ -530,7 +519,7 @@ source.addEventListener('input', () => {
   if (enabled) saveTimer = setTimeout(saveDraft, 500);
   clearTimeout(timer);
   if (!showExamples) timer = setTimeout(render, 140);
-});
+}
 window.addEventListener('pagehide', () => {
   if (enabled && saveTimer !== undefined) saveDraft();
 });
@@ -586,12 +575,12 @@ function stopFollowing() {
 function follow() {
   if (showExamples || document.body.classList.contains('single') ||
       lock.getAttribute('aria-pressed') !== 'true' ||
-      !source.clientHeight || !previewScroll.clientHeight) {
+      !sourceScroll.clientHeight || !previewScroll.clientHeight) {
     stopFollowing();
     return;
   }
-  const sourceRange = Math.max(1, source.scrollHeight - source.clientHeight);
-  const fraction = Math.min(1, Math.max(0, source.scrollTop / sourceRange));
+  const sourceRange = Math.max(1, sourceScroll.scrollHeight - sourceScroll.clientHeight);
+  const fraction = Math.min(1, Math.max(0, sourceScroll.scrollTop / sourceRange));
   followTarget = fraction * Math.max(0, previewScroll.scrollHeight - previewScroll.clientHeight);
   if (followFrame) return;
   previousFollowTime = performance.now();
@@ -619,7 +608,7 @@ lock.onclick = () => {
   stopFollowing();
   if (enabled) follow();
 };
-source.addEventListener('scroll', follow);
+sourceScroll.addEventListener('scroll', follow);
 function layout(single) {
   stopFollowing();
   document.body.classList.toggle('single', single);
