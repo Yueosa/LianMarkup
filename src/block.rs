@@ -4,7 +4,7 @@ use crate::escape::escape_html;
 use crate::{Parser, plain_text};
 
 /// 列表项: (缩进层级, 是否有序, 任务勾选状态, 内容)
-/// (TAB 层数, 有序?, 任务态, 文本, 星号标记?)
+/// (缩进层数, 有序?, 任务态, 文本, 星号标记?)
 type ListEntry = (usize, bool, Option<bool>, String, bool);
 
 impl Parser {
@@ -313,7 +313,7 @@ impl Parser {
         i
     }
 
-    /// 折叠块: 模式在 `>>>` 处一次性判定 —— 下一行以 TAB 开头即缩进作用域模式
+    /// 折叠块: 下一行以一个 TAB 或四个空格开头即进入缩进模式
     fn parse_fold(
         &mut self,
         lines: &[&str],
@@ -322,18 +322,18 @@ impl Parser {
         summary: &str,
         out: &mut String,
     ) -> usize {
-        let indent_mode = lines.get(start + 1).is_some_and(|l| l.starts_with('\t'));
+        let indent_mode = lines.get(start + 1).and_then(|line| strip_indent(line)).is_some();
         let mut content: Vec<&str> = Vec::new();
         let mut i = start + 1;
         if indent_mode {
             // 缩进作用域模式: `<<<` 永远只是文本, 缩进回退即结束
             while i < lines.len() {
                 let l = lines[i];
-                if let Some(c) = l.strip_prefix('\t') {
+                if let Some(c) = strip_indent(l) {
                     content.push(c);
                     i += 1;
                 } else if l.trim().is_empty()
-                    && lines.get(i + 1).is_some_and(|n| n.starts_with('\t'))
+                    && lines.get(i + 1).and_then(|line| strip_indent(line)).is_some()
                 {
                     // 块内的空行不影响归属
                     content.push("");
@@ -683,11 +683,15 @@ fn split_custom_id(text: &str) -> (&str, Option<String>) {
     (t, None)
 }
 
+fn strip_indent(line: &str) -> Option<&str> {
+    line.strip_prefix('\t').or_else(|| line.strip_prefix("    "))
+}
+
 /// 列表项: `-` / `1.` / `- [ ]` / `- [x]`, 每级一个 Tab 或四个空格
 fn list_item(line: &str) -> Option<ListEntry> {
     let mut level = 0;
     let mut rest = line;
-    while let Some(unindented) = rest.strip_prefix('\t').or_else(|| rest.strip_prefix("    ")) {
+    while let Some(unindented) = strip_indent(rest) {
         level += 1;
         rest = unindented;
     }

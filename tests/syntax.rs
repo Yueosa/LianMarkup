@@ -284,6 +284,15 @@ fn fold_indent_mode_blank_line_inside() {
 }
 
 #[test]
+fn fold_indent_mode_accepts_four_spaces_and_preserves_nested_indentation() {
+    let spaced = html(">>> 展开\n    第一段。\n\n    - 列表\n        - 子项\n\t- 混用 TAB\n外面。\n");
+    let tabbed = html(">>> 展开\n\t第一段。\n\n\t- 列表\n\t\t- 子项\n\t- 混用 TAB\n外面。\n");
+    assert_eq!(spaced, tabbed);
+    assert!(spaced.contains("<li>列表<ul><li>子项</li></ul>"));
+    assert!(spaced.contains("</details>\n<p>外面。</p>"));
+}
+
+#[test]
 fn fold_open_by_default() {
     let out = html(">>>+ 默认展开\n<<<\n");
     assert!(out.contains("<details class=\"lm-fold\" open>"));
