@@ -6,21 +6,20 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 checkout=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if [[ $# == 0 ]]; then
     [[ $EUID != 0 ]] || fail '请以普通用户运行 bash deploy.sh。构建完成后脚本会调用 sudo。'
-    for cmd in cargo rustup npm sudo; do
+    for cmd in cargo rustup sudo; do
         command -v "$cmd" >/dev/null || fail "请先安装 $cmd。"
     done
     cd -- "$checkout"
     rustup target add wasm32-unknown-unknown
-    npm --prefix web ci
-    npm --prefix web run build
+    bash "$checkout/web/build-wasm.sh"
     exec sudo bash "$checkout/deploy.sh" --dist "$checkout/web/dist"
 fi
 
 [[ $# == 2 && $1 == --dist ]] || fail '用法：bash deploy.sh；或 sudo bash deploy.sh --dist 产物目录。'
 [[ $EUID == 0 ]] || fail '发布已构建的文件请用 sudo bash deploy.sh --dist 产物目录。'
 dist=$2
-[[ -f $dist/index.html && -f $dist/lianmarkup.wasm && -d $dist/assets ]] ||
-    fail '构建产物不完整，请先运行 npm --prefix web run build。'
+[[ -f $dist/index.html && -f $dist/lianmarkup.wasm && -f $dist/shared/prose.css && -d $dist/vendor ]] ||
+    fail '构建产物不完整，请先运行 bash web/build-wasm.sh。'
 for cmd in nginx certbot rsync systemctl; do
     command -v "$cmd" >/dev/null || fail "请先安装 $cmd。"
 done
@@ -60,7 +59,7 @@ read -rp '继续？[y/N] ' confirmation
 [[ $confirmation == y || $confirmation == Y ]] || exit 0
 
 install -d -m 0755 "$destination"
-rsync -rt --delay-updates --chmod=D755,F644 -- "$dist/" "$destination/"
+rsync -rt --delete --delay-updates --chmod=D755,F644 -- "$dist/" "$destination/"
 
 write_config() {
     local tls=$1
@@ -96,6 +95,11 @@ NGINX
     location = /lianmarkup.wasm {
         types { application/wasm wasm; }
         add_header Cache-Control "no-cache";
+        try_files $uri =404;
+    }
+
+    location ^~ /vendor/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
 

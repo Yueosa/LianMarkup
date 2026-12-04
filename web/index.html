@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LianMarkup Editor</title>
   <link rel="icon" href="https://q1.qlogo.cn/g?b=qq&amp;nk=1303028790&amp;s=140">
+  <link rel="stylesheet" href="./shared/prose.css">
+  <link rel="stylesheet" href="./shared/editor.css">
+  <link rel="stylesheet" href="./style.css">
   <script>
     try {
       if (localStorage.getItem('lianmarkup-editor:color-scheme') === 'dark') {
@@ -18,10 +21,12 @@
     <h1>LianMarkup Editor</h1>
     <div class="controls">
       <button id="color-scheme" type="button" aria-pressed="false">深色主题</button>
-      <button id="layout" title="切换工作区布局">切换到单栏</button><div class="mobile-switch" role="group" aria-label="工作区">
+      <button id="layout" type="button" title="切换工作区布局">切换到单栏</button>
+      <div class="mobile-switch" role="group" aria-label="工作区">
         <button id="edit" type="button" aria-pressed="true">编辑</button>
         <button id="preview" type="button" aria-pressed="false">预览</button>
-      <button id="examples-mobile" type="button" aria-pressed="false">语法示例</button></div>
+        <button id="examples-mobile" type="button" aria-pressed="false">语法示例</button>
+      </div>
     </div>
   </header>
   <main id="workspace" data-view="edit">
@@ -29,8 +34,10 @@
       <header class="pane-heading source-tools">
         <label id="source-label" for="source">源码 <span>.ly</span></label>
         <small id="save-state" role="status"></small>
-        <div class="source-actions"><button id="autosave" type="button" aria-pressed="true">自动保存</button>
-        <button id="delete-draft" type="button">删除草稿</button></div>
+        <div class="source-actions">
+          <button id="autosave" type="button" aria-pressed="true">自动保存</button>
+          <button id="delete-draft" type="button">删除草稿</button>
+        </div>
       </header>
       <small id="draft-warning" role="status" hidden>浏览器无法保存本地草稿，请在离开前复制源码。</small>
       <textarea id="source" spellcheck="false" autocapitalize="off"># 开始写作
@@ -41,16 +48,26 @@
 >点击「语法示例」查看完整写法。
 </textarea>
     </section>
-    <div id="divider" role="separator" tabindex="0" aria-label="调整源码宽度" aria-orientation="vertical"></div><section class="preview-pane" aria-labelledby="preview-label">
+    <div id="divider" role="separator" tabindex="0" aria-label="调整源码宽度" aria-orientation="vertical"></div>
+    <section class="preview-pane" aria-labelledby="preview-label">
       <header class="pane-heading">
         <span id="preview-label">实时预览</span>
-        <label class="theme-picker"><select id="theme" aria-label="预览样式"><option value="0">夜航 · SSR=0</option><option value="1">书简 · SSR=1</option></select></label><button id="lock" aria-pressed="false">同步滚动</button><button id="examples" type="button" aria-pressed="false">语法示例</button>
+        <label class="theme-picker">
+          <select id="theme" aria-label="预览样式">
+            <option value="0">夜航 · SSR=0</option>
+            <option value="1">书简 · SSR=1</option>
+          </select>
+        </label>
+        <button id="lock" type="button" aria-pressed="false">同步滚动</button>
+        <button id="examples" type="button" aria-pressed="false">语法示例</button>
       </header>
       <div id="preview-scroll" class="preview-scroll article-page" data-ssr="0">
         <p id="status" role="status">正在加载解析器…</p>
-        <div class="reading"><nav id="toc" aria-label="文档目录" hidden></nav>
-        <article class="prose" id="article"></article>
-        <section class="post-notes" id="notes" aria-label="旁注" hidden></section></div>
+        <div class="reading">
+          <nav id="toc" aria-label="文档目录" hidden></nav>
+          <article class="prose lm-prose" id="article"></article>
+          <section class="post-notes" id="notes" aria-label="旁注" hidden></section>
+        </div>
         <div id="note-pop" popover="auto" role="note" aria-label="旁注"></div>
       </div>
     </section>
@@ -69,6 +86,6 @@
     <span id="image-count" class="lb-counter" aria-live="polite"></span>
     <span class="lb-hint" aria-hidden="true">滚轮缩放 · 拖拽平移 · 双击复位 · ESC 关闭</span>
   </dialog>
-  <script type="module" src="/main.js"></script>
+  <script type="module" src="./main.js"></script>
 </body>
 </html>
