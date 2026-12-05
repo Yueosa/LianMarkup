@@ -78,5 +78,6 @@ export async function enhance(root, signal) {
     highlightCode,
     sanitizeHtml: sanitizeHighlight,
     sanitizeSvg,
+    bindWheel: false,
   });
 }

@@ -569,6 +569,26 @@ window.addEventListener('pagehide', () => {
 });
 
 const positions = [0, 0];
+let transition;
+let pendingChange;
+function animateChange(change) {
+  transition?.skipTransition();
+  pendingChange?.();
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    change();
+    return;
+  }
+  let applied = false;
+  const apply = () => {
+    if (applied) return;
+    applied = true;
+    pendingChange = undefined;
+    change();
+  };
+  pendingChange = apply;
+  transition = document.startViewTransition(apply);
+}
+
 function switchView(view, examples) {
   stopFollowing();
   clearTimeout(timer);
@@ -581,10 +601,10 @@ function switchView(view, examples) {
 }
 
 for (const view of ['edit', 'preview']) {
-  byId(view).onclick = () => switchView(view, false);
+  byId(view).onclick = () => animateChange(() => switchView(view, false));
 }
 for (const button of exampleButtons) {
-  button.onclick = () => switchView(mode, !showExamples);
+  button.onclick = () => animateChange(() => switchView(mode, !showExamples));
 }
 byId('theme').onchange = (event) => {
   previewScroll.dataset.ssr = event.target.value;
@@ -649,10 +669,10 @@ function layout(single) {
 const narrow = matchMedia('(max-width:760px)');
 layout(narrow.matches);
 narrow.onchange = () => layout(narrow.matches);
-byId('layout').onclick = () => layout(!document.body.classList.contains('single'));
+byId('layout').onclick = () => animateChange(() => layout(!document.body.classList.contains('single')));
 
 const divider = byId('divider');
-let ratio = 35;
+let ratio = 30;
 function resize(value) {
   ratio = Math.max(15, Math.min(85, value));
   workspace.style.setProperty('--split', ratio + '%');
