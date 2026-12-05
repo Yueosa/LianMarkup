@@ -6,6 +6,7 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 checkout=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if [[ $# == 0 ]]; then
     [[ $EUID != 0 ]] || fail '请以普通用户运行 bash deploy.sh。构建完成后脚本会调用 sudo。'
+    export PATH="$HOME/.cargo/bin:$PATH"
     for cmd in cargo rustup sudo; do
         command -v "$cmd" >/dev/null || fail "请先安装 $cmd。"
     done
@@ -18,7 +19,7 @@ fi
 [[ $# == 2 && $1 == --dist ]] || fail '用法：bash deploy.sh；或 sudo bash deploy.sh --dist 产物目录。'
 [[ $EUID == 0 ]] || fail '发布已构建的文件请用 sudo bash deploy.sh --dist 产物目录。'
 dist=$2
-[[ -f $dist/index.html && -f $dist/lianmarkup.wasm && -f $dist/shared/prose.css && -d $dist/vendor ]] ||
+[[ -f $dist/index.html && -f $dist/lianmarkup.wasm && -f $dist/shared/prose.css && -f $dist/vendor/codemirror/lianmarkup-cm6.esm.js && -f $dist/vendor/dompurify/purify.es.js ]] ||
     fail '构建产物不完整，请先运行 bash web/build-wasm.sh。'
 for cmd in nginx certbot rsync systemctl; do
     command -v "$cmd" >/dev/null || fail "请先安装 $cmd。"

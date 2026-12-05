@@ -1,4 +1,4 @@
-import DOMPurify from './vendor/dompurify/purify.es.mjs';
+import DOMPurify from './vendor/dompurify/purify.es.js';
 import { enhanceProse, mediaScope } from './shared/prose-enhance.js';
 
 export { mediaScope };
