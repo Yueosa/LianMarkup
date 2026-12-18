@@ -2,7 +2,8 @@ import { populateArticle } from './article.js';
 import { mountReader } from './reader.js';
 import { exportHtml } from './export.js';
 import { mountLianMarkupEditor } from './shared/editor.js';
-import { wheelCards } from './shared/prose-enhance.js';
+import { wheelCards, setCodeDisplay } from './shared/prose-enhance.js';
+import { collectSourceBlocks, centeredPreviewTarget } from './scroll-sync.js';
 import { enhance, loadParser, mediaScope } from './render.js';
 
 const byId = (id) => document.getElementById(id);
@@ -127,6 +128,7 @@ let exampleSource = '';
 let exampleDocument;
 let lastSource;
 let cardEffects;
+let sourceBlocks = [];
 
 function setMode(view) {
   mode = view;
@@ -147,11 +149,16 @@ async function render() {
     if (!showExamples) lastSource = source.value;
     cardEffects?.abort();
     cardEffects = new AbortController();
+    const signal = cardEffects.signal;
     if (notePop.matches(':popover-open')) notePop.hidePopover();
     const scopes = populateArticle({ article, toc, notes }, doc, manuscript);
-    const enhanced = await Promise.all(scopes.map((scope) => enhance(scope, cardEffects.signal)));
+    sourceBlocks = collectSourceBlocks(previewScroll);
+    const enhanced = await Promise.all(scopes.map((scope) => enhance(scope, signal)));
+    if (signal.aborted) return;
+    sourceBlocks = collectSourceBlocks(previewScroll);
     reader.setStrips(enhanced.flatMap((res) => res.stripLayouts ?? []));
     status.hidden = true;
+    follow();
   } catch (error) {
     console.error(error);
     status.textContent = '解析失败，请刷新页面重试。';
@@ -218,6 +225,28 @@ byId('theme').onchange = (event) => {
   reader.updateRails();
 };
 
+const codeNumbers = byId('code-numbers');
+const codeWrap = byId('code-wrap');
+const codeDisplay = { lineNumbers: true, wrap: false };
+try {
+  codeDisplay.lineNumbers = localStorage.getItem('lianmarkup-editor:code-numbers') !== 'off';
+  codeDisplay.wrap = localStorage.getItem('lianmarkup-editor:code-wrap') === 'on';
+} catch {}
+function applyCodeDisplay() {
+  setCodeDisplay(previewScroll, codeDisplay);
+  codeNumbers.setAttribute('aria-pressed', String(codeDisplay.lineNumbers));
+  codeWrap.setAttribute('aria-pressed', String(codeDisplay.wrap));
+}
+applyCodeDisplay();
+for (const [button, key, property] of [[codeNumbers, 'code-numbers', 'lineNumbers'], [codeWrap, 'code-wrap', 'wrap']]) {
+  button.onclick = () => {
+    codeDisplay[property] = !codeDisplay[property];
+    applyCodeDisplay();
+    try { localStorage.setItem('lianmarkup-editor:' + key, codeDisplay[property] ? 'on' : 'off'); } catch {}
+    follow();
+  };
+}
+
 const lock = byId('lock');
 let followFrame = 0;
 let followTarget = 0;
@@ -234,14 +263,13 @@ function follow() {
     document.body.classList.contains('single') ||
     lock.getAttribute('aria-pressed') !== 'true' ||
     !sourceScroll.clientHeight ||
-    !previewScroll.clientHeight
+    !previewScroll.clientHeight ||
+    lastSource !== source.value
   ) {
     stopFollowing();
     return;
   }
-  const sourceRange = Math.max(1, sourceScroll.scrollHeight - sourceScroll.clientHeight);
-  const fraction = Math.min(1, Math.max(0, sourceScroll.scrollTop / sourceRange));
-  followTarget = fraction * Math.max(0, previewScroll.scrollHeight - previewScroll.clientHeight);
+  followTarget = centeredPreviewTarget(source.view, previewScroll, sourceBlocks);
   if (followFrame) return;
   previousFollowTime = performance.now();
   followPosition = previewScroll.scrollTop;
@@ -267,6 +295,12 @@ lock.onclick = () => {
   if (active) follow();
 };
 sourceScroll.addEventListener('scroll', follow);
+previewScroll.addEventListener('load', follow, true);
+previewScroll.addEventListener('toggle', follow, true);
+const syncResizeObserver = new ResizeObserver(follow);
+syncResizeObserver.observe(article);
+syncResizeObserver.observe(sourceScroll);
+syncResizeObserver.observe(previewScroll);
 
 function layout(single) {
   stopFollowing();
@@ -314,7 +348,7 @@ exportButton.onclick = async () => {
   const manuscript = source.value;
   try {
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const result = await exportHtml(manuscript, parse);
+    const result = await exportHtml(manuscript, parse, { ...codeDisplay });
     exportStatus.textContent = result.externalMedia
       ? '已导出（部分媒体需联网）'
       : 'HTML 已导出';

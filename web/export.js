@@ -1,5 +1,6 @@
 import { populateArticle } from './article.js';
 import { prepareExport } from './render.js';
+import { setCodeDisplay } from './shared/prose-enhance.js';
 
 async function fetchAsset(path) {
   const response = await fetch(path, { signal: AbortSignal.timeout(30000) });
@@ -87,7 +88,7 @@ const enhanced = await Promise.all(scopes.map((scope) => enhanceProse(scope, { b
 reader.setStrips(enhanced.flatMap((result) => result.stripLayouts));
 `;
 
-export async function exportHtml(manuscript, parse) {
+export async function exportHtml(manuscript, parse, codeDisplay = {}) {
   const [proseCss, styleCss, proseScript, readerScript] = await Promise.all([
     assetText('./shared/prose.css'),
     assetText('./style.css'),
@@ -104,6 +105,7 @@ export async function exportHtml(manuscript, parse) {
   preview.id = 'preview-scroll';
   preview.className = 'preview-scroll article-page';
   preview.dataset.ssr = '0';
+  setCodeDisplay(preview, codeDisplay);
   preview.innerHTML = '<div class="reading"><nav id="toc" aria-label="文档目录" hidden></nav><article class="prose lm-prose" id="article"></article><section class="post-notes" id="notes" aria-label="旁注" hidden></section></div><div id="note-pop" popover="auto" role="note" aria-label="旁注"></div>';
   shadow.append(style, preview);
   document.body.append(host);
@@ -113,6 +115,11 @@ export async function exportHtml(manuscript, parse) {
     const notes = preview.querySelector('#notes');
     const scopes = populateArticle({ article, toc, notes }, parse(manuscript), manuscript);
     const title = preview.querySelector('.article-title')?.textContent.trim() || 'LianMarkup';
+    // Source coordinates are for the editor's scroll sync only.
+    for (const element of preview.querySelectorAll('[data-lm-source-start]')) {
+      element.removeAttribute('data-lm-source-start');
+      element.removeAttribute('data-lm-source-end');
+    }
     const hasMath = Boolean(preview.querySelector('.lm-math'));
     // Render diagrams sequentially; Mermaid uses shared browser state.
     for (const scope of scopes) await prepareExport(scope);

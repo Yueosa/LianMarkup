@@ -10,7 +10,7 @@ cargo build --locked --release --target wasm32-unknown-unknown --target-dir targ
 
 rm -rf -- "$DIST"
 mkdir -p -- "$DIST"
-cp "$ROOT/web/index.html" "$ROOT/web/main.js" "$ROOT/web/render.js" "$ROOT/web/article.js" "$ROOT/web/reader.js" "$ROOT/web/export.js" "$ROOT/web/style.css" "$DIST/"
+cp "$ROOT/web/index.html" "$ROOT/web/main.js" "$ROOT/web/render.js" "$ROOT/web/article.js" "$ROOT/web/reader.js" "$ROOT/web/scroll-sync.js" "$ROOT/web/export.js" "$ROOT/web/style.css" "$DIST/"
 cp "$ROOT/examples/first-post.ly" "$DIST/first-post.ly"
 cp "$ROOT/target/wasm32-unknown-unknown/release/examples/browser.wasm" "$DIST/lianmarkup.wasm"
 cp -r "$ROOT/shared" "$DIST/shared"

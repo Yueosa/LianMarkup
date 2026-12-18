@@ -120,6 +120,11 @@ export function populateArticle({ article, toc, notes }, doc, manuscript) {
       if (!link.classList.contains('note-back')) link.href = '#' + anchorId(id);
     }
     for (const image of scope.querySelectorAll('img[src]')) {
+      const block = image.closest('[data-lm-source-start]');
+      if (block) {
+        image.dataset.lmSourceStart = block.dataset.lmSourceStart;
+        image.dataset.lmSourceEnd = block.dataset.lmSourceEnd;
+      }
       image.tabIndex = 0;
       image.role = 'button';
       image.setAttribute('aria-label', '查看图片 ' + image.alt);

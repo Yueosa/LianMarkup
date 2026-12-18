@@ -45,7 +45,7 @@ mod browser {
     pub extern "C" fn render() -> *const u8 {
         INPUT.with_borrow(|input| {
             let source = String::from_utf8_lossy(input);
-            let document = lianmarkup::parse(&source);
+            let document = lianmarkup::parse_with_source_map(&source);
             OUTPUT.with_borrow_mut(|output| {
                 output.clear();
                 serde_json::to_writer(&mut *output, &document)

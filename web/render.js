@@ -36,7 +36,7 @@ export function fragment(html) {
     ALLOWED_ATTR: [
       'href', 'src', 'alt', 'class', 'id', 'open', 'type', 'disabled',
       'checked', 'start', 'value', 'data-list-label', 'data-kind', 'data-width',
-      'data-group', 'data-autoplay', 'controls', 'preload', 'aria-label', 'style',
+      'data-lm-source-start', 'data-lm-source-end', 'data-group', 'data-autoplay', 'controls', 'preload', 'aria-label', 'style',
     ],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
