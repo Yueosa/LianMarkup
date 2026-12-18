@@ -1,5 +1,5 @@
 import DOMPurify from './vendor/dompurify/purify.es.js';
-import { enhanceProse, mediaScope } from './shared/prose-enhance.js';
+import { enhanceProse, mediaScope, prepareStaticProse } from './shared/prose-enhance.js';
 
 export { mediaScope };
 
@@ -79,5 +79,14 @@ export async function enhance(root, signal) {
     sanitizeHtml: sanitizeHighlight,
     sanitizeSvg,
     bindWheel: false,
+  });
+}
+
+export function prepareExport(root) {
+  return prepareStaticProse(root, {
+    vendorBase: './vendor',
+    highlightCode,
+    sanitizeHtml: sanitizeHighlight,
+    sanitizeSvg,
   });
 }

@@ -44,6 +44,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 .masthead h1 { margin: 0; letter-spacing: -0.045em; font-size: clamp(1.4rem, 3vw, 2rem); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+#export-status { color: var(--muted); font-size: 0.8125rem; }
+#export-status:empty { display: none; }
 .controls button:hover, .pane-heading button:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 .mobile-switch, #examples-mobile { display: none; }
 

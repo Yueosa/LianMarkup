@@ -649,6 +649,41 @@ function enhancePlayerGroups(root) {
   }
 }
 
+function highlightSource(code, language, text, highlightCode, sanitizeHtml) {
+  if (language === 'text' || !highlightCode) return;
+  const highlighted = highlightCode(language, text);
+  if (!highlighted) return;
+  const frag = sanitizeHtml
+    ? sanitizeHtml(highlighted)
+    : document.createRange().createContextualFragment(highlighted);
+  const output = frag.querySelector('pre');
+  if (output?.textContent === text) code.replaceChildren(...output.childNodes);
+}
+
+// Render expensive static assets before serializing an exported article.
+export async function prepareStaticProse(root, options) {
+  const { vendorBase, highlightCode, sanitizeHtml, sanitizeSvg } = options;
+  for (const code of root.querySelectorAll('pre:not(.lm-mermaid) > code')) {
+    const language = [...code.classList].find((name) => name.startsWith('language-'))?.slice(9);
+    if (language && language !== 'diff') {
+      highlightSource(code, language, code.textContent ?? '', highlightCode, sanitizeHtml);
+    }
+  }
+  await renderStaticElements(root, vendorBase, sanitizeSvg);
+}
+
+async function renderStaticElements(root, vendorBase, sanitizeSvg) {
+  const maths = [...root.querySelectorAll('.lm-math:not([data-lm-done])')];
+  const mermaids = [...root.querySelectorAll('pre.lm-mermaid:not([data-lm-done])')];
+  for (const el of [...maths, ...mermaids]) el.dataset.lmDone = '1';
+  const tasks = [];
+  if (maths.length) tasks.push(renderMathElements(root, maths, vendorBase));
+  if (mermaids.length) tasks.push(renderMermaidElements(mermaids, vendorBase, sanitizeSvg));
+  const results = await Promise.allSettled(tasks);
+  const failure = results.find((result) => result.status === 'rejected');
+  if (failure) throw failure.reason;
+}
+
 function enhanceCodeBlocks(root, { highlightCode, sanitizeHtml }) {
   for (const pre of root.querySelectorAll('pre:not([data-lm-code-done])')) {
     if (pre.classList.contains('lm-mermaid')) continue;
@@ -696,15 +731,8 @@ function enhanceCodeBlocks(root, { highlightCode, sanitizeHtml }) {
           if (!line) row.append(document.createElement('br'));
           code.append(row);
         }
-      } else if (language !== 'text' && highlightCode) {
-        const highlighted = highlightCode(language, text);
-        if (highlighted) {
-          const frag = sanitizeHtml
-            ? sanitizeHtml(highlighted)
-            : document.createRange().createContextualFragment(highlighted);
-          const output = frag.querySelector('pre');
-          if (output?.textContent === text) code.replaceChildren(...output.childNodes);
-        }
+      } else {
+        highlightSource(code, language, text, highlightCode, sanitizeHtml);
       }
     }
   }
@@ -886,14 +914,7 @@ export async function enhanceProse(root, options = {}) {
     bindProseWheel(root, { signal });
   }
 
-  const maths = [...root.querySelectorAll('.lm-math:not([data-lm-done])')];
-  const mermaids = [...root.querySelectorAll('pre.lm-mermaid:not([data-lm-done])')];
-  for (const el of [...maths, ...mermaids]) el.dataset.lmDone = '1';
-
-  const tasks = [];
-  if (maths.length > 0) tasks.push(renderMathElements(root, maths, vendorBase));
-  if (mermaids.length > 0) tasks.push(renderMermaidElements(mermaids, vendorBase, sanitizeSvg));
-  await Promise.allSettled(tasks);
+  await renderStaticElements(root, vendorBase, sanitizeSvg).catch(() => {});
 
   return { stripLayouts };
 }

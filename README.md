@@ -4,7 +4,7 @@ LianMarkup 是 YukiLog 使用的纯文本标记语言
 
 Rust 解析器把 `.ly` 和 `.lian` 转为 HTML, 目录和旁注
 
-打开 [LianMarkup Editor](https://ly.yeastar.xin) 可以试写并查看语法示例
+打开 [LianMarkup Editor](https://ly.yeastar.xin) 可以试写并查看语法示例。点击「导出 HTML」可在浏览器内将当前草稿生成浅色夜航主题的单文件交互式网页，内嵌样式、字体、公式、图表及阅读交互。浏览器能够读取的媒体也会内嵌，受跨域限制或加载失败的媒体保留原链接。
 
 ## 编辑器与部署
 
