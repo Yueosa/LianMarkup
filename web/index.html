@@ -34,13 +34,17 @@
   <main id="workspace" data-view="edit">
     <section class="editor-pane" aria-labelledby="source-label">
       <header class="pane-heading source-tools">
-        <label id="source-label" for="source">源码 <span>.ly</span></label>
+        <span id="source-label">源码 <span>.ly</span></span>
         <small id="save-state" role="status"></small>
         <div class="source-actions">
           <button id="autosave" type="button" aria-pressed="true">自动保存</button>
           <button id="delete-draft" type="button">删除草稿</button>
         </div>
       </header>
+      <div class="file-bar">
+        <div id="file-tabs" role="tablist" aria-label="本地文件"></div>
+        <button id="new-file" type="button" aria-label="新建文件" title="新建文件">+</button>
+      </div>
       <small id="draft-warning" role="status" hidden>浏览器无法保存本地草稿，请在离开前复制源码。</small>
       <textarea id="source" spellcheck="false" autocapitalize="off"># 开始写作
 

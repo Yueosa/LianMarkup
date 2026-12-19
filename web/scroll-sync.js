@@ -50,6 +50,10 @@ function visibleTarget(element) {
 
 export function centeredPreviewTarget(view, preview, blocks) {
   if (!blocks.length || !view.scrollDOM.scrollTop) return 0;
+  const sourceRange = view.scrollDOM.scrollHeight - view.scrollDOM.clientHeight;
+  if (sourceRange > 0 && view.scrollDOM.scrollTop >= sourceRange - 2) {
+    return Math.max(0, preview.scrollHeight - preview.clientHeight);
+  }
   const position = sourceCenter(view);
   const block = closestBlock(blocks, position);
   if (!block) return 0;

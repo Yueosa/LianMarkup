@@ -2,7 +2,7 @@ import { populateArticle } from './article.js';
 import { mountReader } from './reader.js';
 import { exportHtml } from './export.js';
 import { mountLianMarkupEditor } from './shared/editor.js';
-import { wheelCards, setCodeDisplay } from './shared/prose-enhance.js';
+import { wheelCards, setCodeDisplay, extractFrontMatter } from './shared/prose-enhance.js';
 import { collectSourceBlocks, centeredPreviewTarget } from './scroll-sync.js';
 import { enhance, loadParser, mediaScope } from './render.js';
 
@@ -35,18 +35,106 @@ let typingTimer;
 let saveTimer;
 const deleteDraft = byId('delete-draft');
 
+const filesKey = 'lianmarkup-editor:files:v1';
+const tabs = byId('file-tabs');
+const sessions = new Map();
+let files = [];
+let activeId;
+const makeFile = (text = '') => ({ id: crypto.randomUUID(), text });
 try {
   enabled = localStorage.getItem(preferenceKey) !== 'off';
-  const draft = localStorage.getItem(draftKey);
-  if (draft !== null) sourceSeed.value = draft;
-  saveState.textContent = draft !== null ? '已保存' : '未保存';
+  const stored = JSON.parse(localStorage.getItem(filesKey) ?? 'null');
+  if (stored?.version === 1 && Array.isArray(stored.files) && stored.files.length &&
+      stored.files.every((file) => typeof file.id === 'string' && typeof file.text === 'string') &&
+      new Set(stored.files.map((file) => file.id)).size === stored.files.length) {
+    files = stored.files;
+    activeId = files.some((file) => file.id === stored.activeId) ? stored.activeId : files[0].id;
+  } else {
+    files = [makeFile(localStorage.getItem(draftKey) ?? sourceSeed.value)];
+    activeId = files[0].id;
+  }
 } catch {
   draftWarning.hidden = false;
 }
-
-const source = mountLianMarkupEditor(sourceHost, { value: sourceSeed.value, onChange: onSourceInput });
+if (!files.length) {
+  files = [makeFile(sourceSeed.value)];
+  activeId = files[0].id;
+}
+const activeFile = () => files.find((file) => file.id === activeId);
+const source = mountLianMarkupEditor(sourceHost, { value: '', onChange: onSourceInput });
+const emptyState = source.view.state;
+source.value = activeFile().text;
 const sourceScroll = source.scrollDOM;
+sourceHost.setAttribute('role', 'tabpanel');
+sourceHost.setAttribute('aria-label', '文件源码');
 autosave.setAttribute('aria-pressed', String(enabled));
+saveState.textContent = '未保存';
+
+function fileTitle(file) {
+  return (extractFrontMatter(file.text)?.title || '未命名') + '.ly';
+}
+function updateTabs() {
+  // Keep existing buttons so typing a title doesn't move keyboard focus.
+  for (const tab of [...tabs.children]) {
+    if (!files.some((file) => file.id === tab.dataset.id)) tab.remove();
+  }
+  for (const file of files) {
+    let tab = [...tabs.children].find((item) => item.dataset.id === file.id);
+    if (!tab) {
+      tab = document.createElement('button');
+      tab.type = 'button';
+      tab.dataset.id = file.id;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', 'source-editor');
+      tab.onclick = () => switchFile(file.id);
+      tabs.append(tab);
+    }
+    tab.textContent = fileTitle(file);
+    tab.title = fileTitle(file);
+    tab.setAttribute('aria-selected', String(file.id === activeId));
+    tab.tabIndex = file.id === activeId ? 0 : -1;
+  }
+}
+tabs.onkeydown = (event) => {
+  const index = files.findIndex((file) => file.id === activeId);
+  const next = event.key === 'ArrowRight' ? (index + 1) % files.length
+    : event.key === 'ArrowLeft' ? (index + files.length - 1) % files.length
+    : event.key === 'Home' ? 0 : event.key === 'End' ? files.length - 1 : -1;
+  if (next < 0) return;
+  event.preventDefault();
+  switchFile(files[next].id);
+  tabs.children[next].focus();
+};
+function switchFile(id) {
+  if (id === activeId) return;
+  if (enabled) saveDraft();
+  clearTimeout(typingTimer);
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  activeFile().text = source.value;
+  sessions.set(activeId, { state: source.view.state, top: sourceScroll.scrollTop });
+  activeId = id;
+  const session = sessions.get(id);
+  source.view.setState(session?.state ?? emptyState);
+  if (!session) source.value = activeFile().text;
+  sourceScroll.scrollTop = session?.top ?? 0;
+  resetDelete();
+  updateTabs();
+  clearTimeout(timer);
+  stopFollowing();
+  previewScroll.scrollTop = 0;
+  if (!showExamples) void render();
+  if (enabled) saveDraft();
+  else saveState.textContent = '未保存';
+}
+byId('new-file').onclick = () => {
+  const file = makeFile();
+  files.push(file);
+  switchFile(file.id);
+  tabs.lastElementChild.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  source.focus();
+};
+updateTabs();
 
 function saveDraft() {
   clearTimeout(typingTimer);
@@ -54,7 +142,10 @@ function saveDraft() {
   saveTimer = undefined;
   saveState.textContent = '未保存';
   try {
-    localStorage.setItem(draftKey, source.value);
+    activeFile().text = source.value;
+    localStorage.setItem(filesKey, JSON.stringify({ version: 1, activeId, files: files.map(({ id, text }) => ({ id, text })) }));
+    // Remove the legacy entry only after the full workspace was saved successfully.
+    localStorage.removeItem(draftKey);
     saveState.textContent = '已保存';
     draftWarning.hidden = true;
   } catch {
@@ -93,21 +184,26 @@ deleteDraft.onclick = () => {
     return;
   }
   resetDelete();
-  try {
-    localStorage.removeItem(draftKey);
-    clearTimeout(typingTimer);
-    clearTimeout(saveTimer);
-    saveTimer = undefined;
-    source.value = '';
-    clearTimeout(timer);
-    if (!showExamples) void render();
-    draftWarning.hidden = true;
-    saveState.textContent = '未保存';
-    source.focus();
-  } catch {
-    draftWarning.hidden = false;
-    saveState.textContent = '未保存';
-  }
+  clearTimeout(typingTimer);
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  const deletedId = activeId;
+  const index = files.findIndex((file) => file.id === deletedId);
+  files.splice(index, 1);
+  sessions.delete(deletedId);
+  if (!files.length) files.push(makeFile());
+  activeId = files[Math.min(index, files.length - 1)].id;
+  const session = sessions.get(activeId);
+  source.view.setState(session?.state ?? emptyState);
+  if (!session) source.value = activeFile().text;
+  sourceScroll.scrollTop = session?.top ?? 0;
+  updateTabs();
+  clearTimeout(timer);
+  stopFollowing();
+  if (!showExamples) void render();
+  // Deletion is an explicit storage operation, even with autosave disabled.
+  saveDraft();
+  source.focus();
 };
 
 const workspace = byId('workspace');
@@ -167,6 +263,8 @@ async function render() {
 }
 
 function onSourceInput() {
+  activeFile().text = source.value;
+  updateTabs();
   clearTimeout(typingTimer);
   clearTimeout(saveTimer);
   saveState.textContent = '正在输入';
@@ -379,3 +477,5 @@ Promise.all([
     console.error(error);
     status.textContent = '解析器加载失败，请刷新页面重试。';
   });
+
+if (enabled) saveDraft();
